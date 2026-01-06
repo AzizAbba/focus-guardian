@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Focus Guardian Elite | Global Olive Edition</title>
+    
+    <!-- 
+        LIBRARIES & RESOURCES
+        ---------------------
+        1. Tailwind CSS: For utility-first styling.
+        2. Face-API.js: For AI-powered face detection.
+        3. GSAP: For high-performance animations.
+        4. Lucide Icons: For crisp, vector visuals.
+        5. Google Fonts: Tajawal (Arabic) + Orbitron (Numbers/English).
+    -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* * =========================================
+         * CORE DESIGN SYSTEM (OLIVE & BLACK)
+         * =========================================
+         */
+        :root {
+            /* Primary Palette */
+            --olive-deep: #2e3b2e;      /* خلفيات ثانوية غامقة */
+            --olive-main: #4d604d;      /* اللون الزيتي الرئيسي */
+            --olive-bright: #7c967c;    /* تفاصيل مضيئة وهادئة */
+            --olive-glow: rgba(124, 150, 124, 0.4);
+
+            /* Monochrome Palette */
+            --void-black: #020202;      /* أسود حالك للخلفية */
+            --charcoal: #0f1210;        /* أسود فحمي للكروت */
+            --pure-white: #ffffff;      /* أبيض للنصوص */
+            --glass-white: rgba(255, 255, 255, 0.05);
+            
+            /* Functional */
+            --danger: #b93b3b;          /* أحمر داكن للإنذار فقط */
+            --glass-border: rgba(124, 150, 124, 0.15);
+        }
+
+        /* RESET & BASE */
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--void-black);
+            color: var(--pure-white);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .orbitron { font-family: 'Orbitron', sans-serif; letter-spacing: 1px; }
+
+        /* * =========================================
+         * BACKGROUND ART (SUBTLE TEXTURE)
+         * =========================================
+         */
+        .ambient-bg {
+            position: fixed; inset: 0; pointer-events: none; z-index: -1;
+            background: 
+                radial-gradient(circle at 15% 15%, rgba(77, 96, 77, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(77, 96, 77, 0.05) 0%, transparent 40%);
+        }
+        
+        .grid-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: -1;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            opacity: 0.5;
+        }
+
+        /* * =========================================
+         * SLIDESHOW MODULE (PROFESSIONAL)
+         * =========================================
+         */
+        .slideshow-wrapper {
+            width: 100%; height: 100%;
+            position: absolute; top: 0; left: 0;
+            background: var(--void-black);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide-content {
+            max-width: 1200px;
+            width: 90%;
+            height: 80%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            opacity: 0; /* Hidden by default for GSAP */
+            transform: translateY(20px);
+            position: absolute;
+        }
+
+        .slide-text-block {
+            flex: 1;
+            padding-left: 5%;
+        }
+
+        .slide-visual-block {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .visual-circle {
+            width: 400px; height: 400px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--olive-deep) 0%, transparent 70%);
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .visual-icon {
+            width: 150px; height: 150px;
+            color: var(--olive-bright);
+            filter: drop-shadow(0 0 20px var(--olive-glow));
+        }
+
+        .slide-indicator {
+            position: absolute; bottom: 50px;
+            display: flex; gap: 10px;
+        }
+
+        .dot {
+            width: 60px; height: 4px;
+            background: #333;
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+        .dot.active { background: var(--olive-bright); }
+
+        /* * =========================================
+         * MAIN APPLICATION SHELL
+         * =========================================
+         */
+        .app-container {
+            width: 95vw; height: 92vh;
+            max-width: 1600px;
+            background: var(--charcoal);
+            border: 1px solid var(--glass-border);
+            border-radius: 40px;
+            box-shadow: 0 50px 100px -20px rgba(0,0,0,0.9);
+            display: none; /* Hidden until slides end */
+            grid-template-columns: 350px 1fr 350px;
+            overflow: hidden;
+            opacity: 0;
+        }
+
+        .sidebar {
+            padding: 40px;
+            border-left: 1px solid var(--glass-border); /* For RTL */
+            background: rgba(10, 12, 11, 0.6);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        
+        /* Left Sidebar is actually right in RTL */
+        .sidebar:first-child { border-left: 1px solid var(--glass-border); border-right: none; }
+        .sidebar:last-child { border-right: 1px solid var(--glass-border); border-left: none; }
+
+        .main-stage {
+            position: relative;
+            background: radial-gradient(circle at center, #141815 0%, #050605 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* * =========================================
+         * UI COMPONENTS
+         * =========================================
+         */
+        
+        /* Typography */
+        h1.hero-title {
+                    font-size: 4rem; font-weight: 900; line-height: 1.1; margin-bottom: 20px;
+                    background: linear-gradient(to bottom, #fff, var(--olive-bright));
+                    background-clip: text;
+                    -webkit-background-clip: text;
+                    -webkit-text-fill-color: transparent;
+                }
+                
+                p.hero-desc {
+                    font-size: 1.2rem; color: #888; line-height: 1.6; max-width: 500px;
+                }
+
+        /* Buttons */
+        .btn-olive {
+            background: var(--olive-main);
+            color: #fff;
+            padding: 18px 40px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            cursor: pointer;
+            display: inline-flex; align-items: center; gap: 10px;
+        }
+
+        .btn-olive:hover {
+            background: var(--olive-bright);
+            box-shadow: 0 10px 30px var(--olive-glow);
+            transform: translateY(-2px);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--olive-main);
+            color: var(--olive-bright);
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-weight: 700;
+            transition: all 0.3s;
+        }
+
+        .btn-outline:hover {
+            background: rgba(77, 96, 77, 0.1);
+            color: #fff;
+        }
+
+        /* Inputs */
+        .input-field {
+            width: 100%;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 16px;
+            color: #fff;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+        }
+        
+        .input-field:focus {
+            border-color: var(--olive-bright);
+            background: rgba(255,255,255,0.05);
+        .range-slider {
+            width: 100%;
+            appearance: none;
+            -webkit-appearance: none;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            outline: none;
+        }
+            outline: none;
+        }
+        
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            background: var(--olive-bright);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--olive-glow);
+            transition: transform 0.2s;
+        }
+        
+        .range-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+        /* * =========================================
+         * FOCUS COMPONENTS (TIMER & CAMERA)
+         * =========================================
+         */
+        
+        /* Circular Timer */
+        .timer-wrapper {
+            position: relative;
+            width: 400px; height: 400px;
+            margin-bottom: 40px;
+        }
+        
+        .timer-svg {
+            transform: rotate(-90deg);
+            width: 100%; height: 100%;
+        }
+        
+        .timer-bg { fill: none; stroke: rgba(255,255,255,0.03); stroke-width: 4; }
+        
+        .timer-progress {
+            fill: none;
+            stroke: var(--olive-bright);
+            stroke-width: 6;
+            stroke-linecap: round;
+            stroke-dasharray: 1200; /* Circumference approx */
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear;
+            filter: drop-shadow(0 0 15px var(--olive-glow));
+        }
+
+        .timer-text-container {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+
+        /* Camera Box */
+        .camera-box {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #000;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid var(--olive-deep);
+            position: relative;
+            box-shadow: inset 0 0 50px #000;
+        }
+        
+        #webcam {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            opacity: 0.8;
+            filter: grayscale(100%) contrast(1.2) brightness(0.9); /* Artistic B&W */
+        }
+        
+        .ai-scanner {
+            position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: var(--olive-bright);
+            box-shadow: 0 0 20px var(--olive-bright);
+            opacity: 0.7;
+            animation: scanline 2s ease-in-out infinite;
+        }
+        
+        @keyframes scanline {
+            0% { top: 10%; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 90%; opacity: 0; }
+        }
+
+        /* * =========================================
+         * OVERLAYS (EMERGENCY & PUNISHMENT)
+         * =========================================
+         */
+        
+        /* Emergency Modal */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(20px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-card {
+            background: var(--charcoal);
+            border: 1px solid var(--glass-border);
+            padding: 60px;
+            border-radius: 30px;
+            text-align: center;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 50px 100px #000;
+        }
+
+        /* Punishment Screen */
+        .punishment-screen {
+            position: fixed; inset: 0;
+            background: #000;
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .alert-text {
+            font-size: 8rem; font-weight: 900;
+            color: transparent;
+            -webkit-text-stroke: 2px var(--danger);
+            animation: glitch 0.2s infinite;
+        }
+
+        .pulse-bg {
+            animation: bgFlash 0.5s infinite;
+        }
+
+        @keyframes bgFlash {
+            0% { background: #000; }
+            50% { background: #1a0505; }
+            100% { background: #000; }
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Mobile Responsive */
+        @media (max-width: 1024px) {
+            .app-container { grid-template-columns: 1fr; overflow-y: auto; height: auto; min-height: 100vh; }
+            .sidebar { padding: 20px; }
+            .timer-wrapper { width: 280px; height: 280px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="ambient-bg"></div>
+    <div class="grid-overlay"></div>
+
+    <!-- 
+        ========================================================================
+        PART 1: THE PROFESSIONAL SLIDESHOW
+        ========================================================================
+    -->
+    <div id="slideshow-system" class="slideshow-wrapper">
+        
+        <!-- Slide 1: Introduction -->
+        <div class="slide-content" id="slide-1">
+            <div class="slide-text-block">
+                <div class="orbitron text-xs font-bold text-olive-bright mb-4 tracking-[0.3em]">VERSION 3.0</div>
+                <h1 class="hero-title">FOCUS<br>GUARDIAN</h1>
+                <p class="hero-desc">
+                    منصة عالمية مصممة للنخبة الذين يقدرون قيمة الوقت. <br>
+                    تصميم هادئ يجمع بين اللون الزيتي للراحة النفسية والأسود للجدية المطلقة.
+                </p>
+                <div class="mt-10">
+                    <button onclick="nextSlide(2)" class="btn-olive orbitron">START TOUR <i data-lucide="arrow-right"></i></button>
+                </div>
+            </div>
+            <div class="slide-visual-block">
+                <div class="visual-circle">
+                    <i data-lucide="shield" class="visual-icon"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 2: Rules -->
+        <div class="slide-content" id="slide-2">
+            <div class="slide-text-block">
+                <div class="orbitron text-xs font-bold text-olive-bright mb-4 tracking-[0.3em]">AI PROTOCOLS</div>
+                <h1 class="hero-title">INTELLIGENT<br>MONITORING</h1>
+                <p class="hero-desc">
+                    تستخدم الخوارزميات تحليل الوجه للتأكد من انتباهك. <br>
+                    النظام يتسامح مع الرمش والحركة البسيطة، لكنه لا يرحم الهروب.
+                </p>
+                <div class="mt-10 flex gap-4">
+                    <button onclick="nextSlide(1)" class="btn-outline orbitron">BACK</button>
+                    <button onclick="nextSlide(3)" class="btn-olive orbitron">NEXT <i data-lucide="arrow-right"></i></button>
+                </div>
+            </div>
+            <div class="slide-visual-block">
+                <div class="visual-circle" style="border-color: var(--olive-main);">
+                    <i data-lucide="scan-face" class="visual-icon"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 3: Punishment -->
+        <div class="slide-content" id="slide-3">
+            <div class="slide-text-block">
+                <div class="orbitron text-xs font-bold text-red-400 mb-4 tracking-[0.3em]">WARNING</div>
+                <h1 class="hero-title" style="background: linear-gradient(to bottom, #fff, #b93b3b);">STRICT<br>CONSEQUENCES</h1>
+                <p class="hero-desc text-white">
+                    الخروج من الصفحة أو الابتعاد عن الكاميرا لأكثر من 5 ثوانٍ يفعّل "السارينة المزعجة". <br>
+                    صوت متردد لا يتوقف إلا بعودتك. هل أنت مستعد للالتزام؟
+                </p>
+                <div class="mt-10 flex gap-4">
+                    <button onclick="nextSlide(2)" class="btn-outline orbitron">BACK</button>
+                    <button onclick="enterApplication()" class="btn-olive orbitron" style="background: var(--olive-bright); color: #000;">I ACCEPT <i data-lucide="check-circle"></i></button>
+                </div>
+            </div>
+            <div class="slide-visual-block">
+                <div class="visual-circle" style="border-color: #b93b3b; background: radial-gradient(circle, #3b1010 0%, transparent 70%);">
+                    <i data-lucide="siren" class="visual-icon" style="color: #b93b3b;"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicators -->
+        <div class="slide-indicator">
+            <div class="dot active" id="dot-1"></div>
+            <div class="dot" id="dot-2"></div>
+            <div class="dot" id="dot-3"></div>
+        </div>
+    </div>
+
+
+    <!-- 
+        ========================================================================
+        PART 2: THE MAIN APPLICATION (HIDDEN INITIALLY)
+        ========================================================================
+    -->
+    <div id="app-wrapper" class="app-container">
+        
+        <!-- SIDEBAR 1: CONTROLS -->
+        <aside class="sidebar">
+            <div class="space-y-8">
+                <div class="flex items-center gap-3 pb-6 border-b border-white/10">
+                    <div class="w-10 h-10 bg-olive-deep rounded-lg flex items-center justify-center border border-olive-main">
+                        <i data-lucide="layout-dashboard" class="text-olive-bright w-5 h-5"></i>
+                    </div>
+                    <span class="orbitron font-bold text-lg tracking-widest">GUARDIAN</span>
+                </div>
+
+                <!-- Setup Form -->
+                <div id="setup-panel" class="space-y-6">
+                    <div>
+                        <label class="text-xs font-bold text-olive-bright uppercase tracking-widest mb-2 block">Mission Objective</label>
+                        <input type="text" id="task-input" placeholder="اسم المهمة..." class="input-field">
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-olive-bright uppercase tracking-widest mb-2 block">Duration</label>
+                        <!-- Updated: Hours and Minutes inputs -->
+                        <div class="flex gap-4">
+                            <div class="flex-1">
+                                <label class="text-[10px] text-white/50 mb-1 block">Hours</label>
+                                <input type="number" id="hours-input" min="0" max="24" value="0" class="input-field text-center orbitron text-xl">
+                            </div>
+                            <div class="flex-1">
+                                <label class="text-[10px] text-white/50 mb-1 block">Minutes</label>
+                                <input type="number" id="minutes-input" min="1" max="59" value="25" class="input-field text-center orbitron text-xl">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="activateFocusMode()" class="btn-olive w-full justify-center mt-4">
+                        <i data-lucide="power"></i> INITIATE
+                    </button>
+                </div>
+
+                <!-- Live Stats (Hidden until active) -->
+                <div id="stats-panel" class="hidden space-y-4">
+                    <div class="p-5 bg-olive-deep/30 border border-olive-main/30 rounded-2xl">
+                        <div class="text-[10px] text-olive-bright uppercase mb-1">Current Task</div>
+                        <div id="active-task-label" class="text-xl font-bold truncate text-white">---</div>
+                    </div>
+
+                    <div class="p-5 bg-olive-deep/30 border border-olive-main/30 rounded-2xl">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-[10px] text-olive-bright uppercase">Violations</span>
+                            <span id="stat-violations" class="orbitron text-xl font-bold text-white">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] text-olive-bright uppercase">Focus Score</span>
+                            <span id="stat-score" class="orbitron text-xl font-bold text-olive-bright">100%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-6 border-t border-white/5">
+                <p class="text-[10px] text-white/30 text-center leading-relaxed">
+                    System calibrated for optimal human performance. <br> Olive & Black UI v3.0
+                </p>
+            </div>
+        </aside>
+
+
+        <!-- MAIN STAGE: TIMER & FOCUS -->
+        <main class="main-stage">
+            <!-- Idle State -->
+            <div id="idle-state" class="text-center opacity-50">
+                <i data-lucide="infinity" class="w-32 h-32 text-olive-deep mx-auto mb-4"></i>
+                <h2 class="orbitron text-2xl font-bold tracking-[10px] text-olive-main">STANDBY</h2>
+            </div>
+
+            <!-- Active State -->
+            <div id="active-state" class="hidden flex flex-col items-center">
+                <div class="timer-wrapper">
+                    <svg class="timer-svg" viewBox="0 0 400 400">
+                        <circle class="timer-bg" cx="200" cy="200" r="190"></circle>
+                        <circle id="timer-ring" class="timer-progress" cx="200" cy="200" r="190"></circle>
+                    </svg>
+                    <div class="timer-text-container">
+                        <div id="timer-counter" class="orbitron text-8xl font-black text-white">25:00</div>
+                        <div class="text-olive-bright text-xs uppercase tracking-[5px] mt-4 font-bold">Time Remaining</div>
+                    </div>
+                </div>
+
+                <!-- Emergency Exit Button -->
+                <button onclick="triggerEmergencyExit()" class="group relative px-8 py-3 rounded-full border border-white/10 overflow-hidden transition-all hover:border-red-500/50">
+                    <div class="absolute inset-0 w-0 bg-red-900/20 transition-all group-hover:w-full"></div>
+                    <span class="relative text-[10px] font-bold text-white/50 uppercase tracking-widest group-hover:text-red-400 flex items-center gap-2">
+                        <i data-lucide="triangle-alert" class="w-3 h-3"></i> Emergency Stop
+                    </span>
+                </button>
+            </div>
+        </main>
+
+
+        <!-- SIDEBAR 2: AI MONITORING -->
+        <aside class="sidebar">
+            <h3 class="orbitron text-xs font-bold text-olive-bright mb-6 uppercase tracking-widest flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-olive-bright animate-pulse"></span>
+                Optical Feed
+            </h3>
+
+            <div class="camera-box">
+                <video id="webcam" playsinline autoplay muted></video>
+                <div class="ai-scanner"></div>
+                <!-- Face Box Overlay -->
+                <div id="face-frame" class="absolute border-2 border-olive-bright/50 rounded-lg hidden transition-all duration-100"></div>
+            </div>
+
+            <div class="mt-6 flex-1 flex flex-col gap-4">
+                <div class="p-4 bg-black/40 rounded-xl border border-white/5 h-40 overflow-hidden relative">
+                    <div class="absolute top-2 right-2 text-[9px] text-white/20 orbitron">SYS.LOG</div>
+                    <div id="system-log" class="text-[10px] font-mono text-olive-bright/80 space-y-1 h-full overflow-y-auto">
+                        <div>> System Initialized.</div>
+                        <div>> Waiting for protocol...</div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl border border-olive-main/20 bg-olive-deep/10 text-center mt-auto">
+                    <p class="text-xs text-olive-bright font-medium">"الانضباط هو الجسر بين الأهداف والإنجاز."</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+
+    <!-- 
+        ========================================================================
+        OVERLAYS: EMERGENCY & PUNISHMENT
+        ========================================================================
+    -->
+
+    <!-- Emergency Questionnaire -->
+    <div id="emergency-modal" class="modal-overlay">
+        <div class="modal-card">
+            <i data-lucide="pause-circle" class="w-16 h-16 text-olive-bright mx-auto mb-6"></i>
+            <h2 class="text-3xl font-bold mb-4">هل أنت متأكد؟</h2>
+            <p class="text-white/60 mb-10 leading-relaxed">
+                التوقف الآن يعني كسر سلسلة التركيز. <br>
+                نريد أن نعرف شعورك بصدق لتسجيله في تقريرك.
+            </p>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="confirmExit(true)" class="p-6 bg-olive-deep/50 border border-olive-main rounded-2xl hover:bg-olive-bright hover:text-black transition-all group">
+                    <span class="block text-2xl mb-2">😌</span>
+                    <span class="text-sm font-bold">راضٍ عن أدائي</span>
+                </button>
+                <button onclick="confirmExit(false)" class="p-6 bg-olive-deep/50 border border-olive-main rounded-2xl hover:bg-red-500 hover:text-white transition-all group">
+                    <span class="block text-2xl mb-2">😞</span>
+                    <span class="text-sm font-bold">أشعر بالندم</span>
+                </button>
+            </div>
+            
+            <button onclick="cancelEmergency()" class="mt-8 text-xs text-white/40 hover:text-white underline">تراجع، أريد الاستمرار</button>
+        </div>
+    </div>
+
+    <!-- Punishment Screen (The Red Void) -->
+    <div id="punishment-overlay" class="punishment-screen pulse-bg">
+        <h1 class="alert-text">BREACH</h1>
+        <p class="text-2xl font-bold mt-4 text-white uppercase tracking-widest">عد إلى العمل فوراً</p>
+        <p class="text-sm text-red-500 mt-2 orbitron">AUDIO DISRUPTION ACTIVE</p>
+    </div>
+
+    <!-- Report Screen -->
+    <div id="report-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2 class="orbitron text-4xl font-black mb-2 text-white">MISSION REPORT</h2>
+            <p class="text-sm text-olive-bright uppercase tracking-widest mb-8">Data Analysis</p>
+            
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="p-4 bg-white/5 rounded-2xl">
+                    <div class="text-[10px] uppercase text-white/40">Final Score</div>
+                    <div id="report-score" class="orbitron text-4xl font-bold text-olive-bright">0%</div>
+                </div>
+                <div class="p-4 bg-white/5 rounded-2xl">
+                    <div class="text-[10px] uppercase text-white/40">Violations</div>
+                    <div id="report-violations" class="orbitron text-4xl font-bold text-red-400">0</div>
+                </div>
+            </div>
+            
+            <p id="report-message" class="text-sm text-white/70 italic mb-8 border-l-2 border-olive-bright pl-4 text-left"></p>
+            
+            <button onclick="location.reload()" class="btn-olive w-full justify-center">START NEW SESSION</button>
+        </div>
+    </div>
+
+
+    <script>
+        /*
+         * =========================================
+         * CORE STATE & VARIABLES
+         * =========================================
+         */
+        const App = {
+            active: false,
+            timeLeft: 0,
+            totalTime: 0,
+            focusScore: 100,
+            violations: 0,
+            currentTask: "",
+            missingFrames: 0,
+            intervals: {
+                timer: null,
+                ai: null,
+                siren: null
+            },
+            audio: {
+                ctx: null,
+                osc: null,
+                gain: null,
+                lfo: null
+            },
+            history: [] // For logs
+        };
+
+        // Initialize Icons
+        lucide.createIcons();
+
+        /*
+         * =========================================
+         * SLIDESHOW LOGIC (GSAP)
+         * =========================================
+         */
+        let currentSlide = 1;
+        
+        function initSlides() {
+            gsap.to(`#slide-1`, { opacity: 1, y: 0, duration: 1, ease: "power3.out" });
+        }
+        
+        function nextSlide(target) {
+            // Animate Out Current
+            gsap.to(`#slide-${currentSlide}`, { 
+                opacity: 0, 
+                y: -20, 
+                duration: 0.5, 
+                onComplete: () => {
+                    document.getElementById(`slide-${currentSlide}`).style.visibility = 'hidden';
+                    // Animate In Target
+                    currentSlide = target;
+                    const nextEl = document.getElementById(`slide-${target}`);
+                    nextEl.style.visibility = 'visible';
+                    gsap.fromTo(nextEl, 
+                        { opacity: 0, y: 20, scale: 1.1 }, 
+                        { opacity: 1, y: 0, scale: 1, duration: 0.8, ease: "power3.out" }
+                    );
+                    
+                    // Update dots
+                    document.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+                    document.getElementById(`dot-${target}`).classList.add('active');
+                }
+            });
+        }
+
+        // Run Init
+        window.addEventListener('load', () => {
+            initSlides();
+            // Load AI Model in background
+            loadAI();
+        });
+
+        async function loadAI() {
+            try {
+                const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+                addToLog("AI Models Loaded Successfully.");
+            } catch(e) { console.error(e); }
+        }
+
+        function enterApplication() {
+            gsap.to("#slideshow-system", {
+                opacity: 0,
+                duration: 1,
+                pointerEvents: 'none',
+                onComplete: () => {
+                    document.getElementById('slideshow-system').style.display = 'none';
+                    const app = document.getElementById('app-wrapper');
+                    app.style.display = 'grid';
+                    gsap.to(app, { opacity: 1, duration: 1 });
+                    initAudioContext();
+                }
+            });
+        }
+
+        /*
+         * =========================================
+         * AUDIO SYSTEM: THE "SIREN"
+         * =========================================
+         * Generates a modulating frequency (Siren)
+         * using Web Audio API oscillators.
+         */
+        function initAudioContext() {
+            window.AudioContext = window.AudioContext || window.webkitAudioContext;
+            App.audio.ctx = new AudioContext();
+        }
+
+        function playSiren() {
+            if (App.audio.osc) return; // Already playing
+
+            const ctx = App.audio.ctx;
+            const t = ctx.currentTime;
+
+            // 1. Create Oscillator (Carrier)
+            const osc = ctx.createOscillator();
+            osc.type = 'sawtooth'; // Harsh sound
+            osc.frequency.setValueAtTime(400, t);
+
+            // 2. Create Gain (Volume)
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.2, t);
+
+            // 3. Create LFO (Modulator for Siren effect)
+            const lfo = ctx.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(4, t); // 4Hz speed
+            const lfoGain = ctx.createGain();
+            lfoGain.gain.setValueAtTime(200, t); // Depth of modulation
+
+            // Connect LFO -> Osc Frequency
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+
+            // Connect Osc -> Gain -> Output
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start();
+            lfo.start();
+
+            App.audio.osc = osc;
+            App.audio.gain = gain;
+            App.audio.lfo = lfo;
+            App.audio.lfoGain = lfoGain;
+        }
+
+        function stopSiren() {
+            if (App.audio.osc) {
+                App.audio.osc.stop();
+                App.audio.lfo.stop();
+                App.audio.osc.disconnect();
+                App.audio.lfo.disconnect();
+                App.audio.osc = null;
+            }
+        }
+
+        /*
+         * =========================================
+         * APP LOGIC: TIMER & AI
+         * =========================================
+         */
+
+        async function activateFocusMode() {
+            const task = document.getElementById('task-input').value;
+            const hrs = parseInt(document.getElementById('hours-input').value) || 0;
+            const mins = parseInt(document.getElementById('minutes-input').value) || 0;
+
+            if(!task) {
+                alert("يرجى تحديد المهمة أولاً");
+                return;
+            }
+            if (hrs === 0 && mins === 0) {
+                alert("يرجى تحديد وقت للجلسة");
+                return;
+            }
+
+            try {
+                // Activate Camera
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                document.getElementById('webcam').srcObject = stream;
+                
+                // UI Transitions
+                document.getElementById('setup-panel').classList.add('hidden');
+                document.getElementById('stats-panel').classList.remove('hidden');
+                document.getElementById('idle-state').classList.add('hidden');
+                document.getElementById('active-state').classList.remove('hidden');
+
+                // Set Data
+                App.currentTask = task;
+                // Calculate total seconds from hours and minutes
+                App.totalTime = (hrs * 3600) + (mins * 60);
+                App.timeLeft = App.totalTime;
+                
+                document.getElementById('active-task-label').innerText = task;
+                document.getElementById('timer-counter').innerText = formatTime(App.timeLeft);
+
+                App.active = true;
+                addToLog("Protocol Initiated.");
+                
+                startTimers();
+            } catch(e) {
+                alert("الكاميرا مطلوبة للعمل.");
+            }
+        }
+
+        function startTimers() {
+            // 1. Countdown Loop
+            App.intervals.timer = setInterval(() => {
+                if(!App.active) return;
+                App.timeLeft--;
+                updateTimerDisplay();
+                
+                if(App.timeLeft <= 0) {
+                    finishSession(true); // Auto finish
+                }
+            }, 1000);
+
+            // 2. AI Loop
+            App.intervals.ai = setInterval(async () => {
+                if(!App.active) return;
+                
+                const video = document.getElementById('webcam');
+                // Detect face
+                const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions());
+                
+                if(detection) {
+                    // Success logic: Reset missing frames counter
+                    App.missingFrames = 0;
+                    recoverScore();
+                    
+                    // If punishment overlay is visible due to face loss (and not tab switch), hide it
+                    if (!document.hidden && document.getElementById('punishment-overlay').style.display === 'flex') {
+                         document.getElementById('punishment-overlay').style.display = 'none';
+                         stopSiren();
+                         addToLog("Face detected. Siren stopped.");
+                    }
+
+                } else {
+                    // Failure logic
+                    App.missingFrames++;
+                    // 500ms interval * 10 ticks = 5 seconds
+                    if(App.missingFrames > 10) {
+                        applyPenalty("Face not detected > 5s");
+                        
+                        // Trigger Siren and Overlay if not already active
+                        if (document.getElementById('punishment-overlay').style.display !== 'flex') {
+                             playSiren();
+                             document.getElementById('punishment-overlay').style.display = 'flex';
+                             addToLog("CRITICAL: User left camera view");
+                        }
+                    }
+                }
+            }, 500);
+
+            // 3. Tab Visibility (The Annoyer)
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+
+        function handleVisibilityChange() {
+            if(!App.active) return;
+
+            if(document.hidden) {
+                // USER LEFT TAB
+                addToLog("CRITICAL: User left tab");
+                App.violations++;
+                updateStats();
+                playSiren();
+                document.getElementById('punishment-overlay').style.display = 'flex';
+            } else {
+                // USER RETURNED
+                // Check if face is also missing before stopping siren completely
+                // If face is currently missing > 10 frames, siren should stay on (handled by AI loop next tick or keeping state)
+                // For simplicity, let AI loop handle re-triggering if face is still missing, 
+                // but strictly speaking, if we return and face is gone, we might want to keep it on.
+                // However, user just returned, give them a split second for AI to pick up.
+                if (App.missingFrames <= 10) {
+                     stopSiren();
+                     document.getElementById('punishment-overlay').style.display = 'none';
+                     addToLog("User returned. Siren disabled.");
+                }
+            }
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-counter').innerText = formatTime(App.timeLeft);
+            
+            // Circle Progress
+            const ring = document.getElementById('timer-ring');
+            const circumference = 1200; // Approx based on r=190
+            const offset = circumference - (App.timeLeft / App.totalTime) * circumference;
+            ring.style.strokeDashoffset = offset;
+        }
+
+        function applyPenalty(reason) {
+            App.focusScore = Math.max(0, App.focusScore - 2);
+            addToLog(`Alert: ${reason}`);
+            
+            if(App.focusScore < 50) {
+                // Visual warning
+                document.querySelector('.app-container').style.borderColor = 'var(--danger)';
+                setTimeout(() => document.querySelector('.app-container').style.borderColor = 'var(--glass-border)', 200);
+            }
+
+            if(App.focusScore === 0) {
+                App.violations++;
+                App.timeLeft += 30; // Time penalty
+                App.focusScore = 30; // Reset slightly
+                addToLog("PENALTY APPLIED (+30s)");
+            }
+            updateStats();
+        }
+
+        function recoverScore() {
+            if(App.focusScore < 100) App.focusScore++;
+            updateStats();
+        }
+
+        function updateStats() {
+            const scoreEl = document.getElementById('stat-score');
+            scoreEl.innerText = App.focusScore + "%";
+            scoreEl.style.color = App.focusScore > 80 ? 'var(--olive-bright)' : 'var(--danger)';
+            document.getElementById('stat-violations').innerText = App.violations;
+        }
+
+        /*
+         * =========================================
+         * EXIT & REPORT LOGIC
+         * =========================================
+         */
+        
+        function triggerEmergencyExit() {
+            // Pause logic
+            App.active = false;
+            // Show modal
+            document.getElementById('emergency-modal').style.display = 'flex';
+        }
+
+        function cancelEmergency() {
+            document.getElementById('emergency-modal').style.display = 'none';
+            App.active = true;
+        }
+
+        function confirmExit(satisfied) {
+            document.getElementById('emergency-modal').style.display = 'none';
+            finishSession(false, satisfied);
+        }
+
+        function finishSession(completed, satisfied = null) {
+            // Stop everything
+            App.active = false;
+            clearInterval(App.intervals.timer);
+            clearInterval(App.intervals.ai);
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            stopSiren();
+            
+            // Show Report
+            const reportModal = document.getElementById('report-modal');
+            reportModal.style.display = 'flex';
+            
+            // Calculate final stats
+            let finalScore = App.focusScore;
+            if(!completed) finalScore = Math.max(0, finalScore - 20); // Penalty for quitting
+
+            document.getElementById('report-score').innerText = finalScore + "%";
+            document.getElementById('report-violations').innerText = App.violations;
+            
+            // Message
+            const msgEl = document.getElementById('report-message');
+            if(completed) {
+                msgEl.innerText = "أداء مثالي. لقد أثبت أن الانضباط هو مفتاح النجاح. استمر على هذا المنوال.";
+            } else {
+                if(satisfied) {
+                    msgEl.innerText = "قررت التوقف وأنت راضٍ. نأمل أن يكون قراراً حكيماً وليس هروباً.";
+                } else {
+                    msgEl.innerText = "الشعور بالندم هو البوصلة التي ستعيدك للمسار الصحيح. لا تيأس، وابدأ من جديد.";
+                }
+            }
+        }
+
+        /*
+         * =========================================
+         * UTILITIES
+         * =========================================
+         */
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            
+            // If we have hours, show H:MM:SS, otherwise MM:SS
+            if (h > 0) {
+                return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function addToLog(msg) {
+            const log = document.getElementById('system-log');
+            const line = document.createElement('div');
+            const time = new Date().toLocaleTimeString('en-US', {hour12: false, hour: "numeric", minute: "numeric", second: "numeric"});
+            line.innerHTML = `<span class="opacity-50">[${time}]</span> ${msg}`;
+            log.prepend(line);
+        }
+
+    </script>
+</body>
+</html>
